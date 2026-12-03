@@ -1,10 +1,9 @@
 """Labeler models wrapped to a common interface: img_bgr -> (boxes xyxy, scores)."""
-
 import numpy as np
 import torch
 from PIL import Image
 
-COCO_VEHICLES = [2, 3, 5, 7]  # car, motorcycle, bus, truck
+COCO_VEHICLES = [2, 5, 7]  # car, bus, truck; motorcycle excluded by labeling policy
 
 
 class YoloDetector:
@@ -21,13 +20,18 @@ class YoloDetector:
 
 
 class GroundingDinoDetector:
-    def __init__(self, model_id="IDEA-Research/grounding-dino-base", prompt="car. truck. bus.",
+    """Two-wheelers are in the prompt on purpose: boxes the model assigns to them are dropped,
+    instead of being absorbed into 'car'."""
+
+    def __init__(self, model_id="IDEA-Research/grounding-dino-base",
+                 prompt="car. truck. bus. motorcycle. bicycle.", drop_words=("motorcycle", "bicycle"),
                  box_thr=0.25, text_thr=0.2, device=None):
         from transformers import AutoProcessor, AutoModelForZeroShotObjectDetection
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.processor = AutoProcessor.from_pretrained(model_id)
         self.model = AutoModelForZeroShotObjectDetection.from_pretrained(model_id).to(self.device).eval()
-        self.prompt, self.box_thr, self.text_thr = prompt, box_thr, text_thr
+        self.prompt, self.drop_words = prompt, drop_words
+        self.box_thr, self.text_thr = box_thr, text_thr
 
     @torch.no_grad()
     def __call__(self, img_bgr):
@@ -37,4 +41,8 @@ class GroundingDinoDetector:
         # thresholds passed positionally: argument names differ across transformers versions
         res = self.processor.post_process_grounded_object_detection(
             out, inputs.input_ids, self.box_thr, self.text_thr, target_sizes=[img.size[::-1]])[0]
-        return res["boxes"].cpu().numpy().astype(np.float32), res["scores"].cpu().numpy().astype(np.float32)
+        labels = res.get("text_labels", res.get("labels"))
+        keep = np.array([not any(w in str(lbl) for w in self.drop_words) for lbl in labels], dtype=bool)
+        boxes = res["boxes"].cpu().numpy().astype(np.float32).reshape(-1, 4)
+        scores = res["scores"].cpu().numpy().astype(np.float32)
+        return boxes[keep], scores[keep]
