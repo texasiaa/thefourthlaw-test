@@ -1,0 +1,20 @@
+nohup: ignoring input
+Loading weights:   0%|          | 0/1182 [00:00<?, ?it/s]Loading weights:  32%|███▏      | 376/1182 [00:00<00:00, 3759.15it/s]Loading weights:  64%|██████▍   | 761/1182 [00:00<00:00, 3803.93it/s]Loading weights:  97%|█████████▋| 1142/1182 [00:00<00:00, 3555.72it/s]Loading weights: 100%|██████████| 1182/1182 [00:00<00:00, 3666.14it/s]
+/home/zeus/miniconda3/envs/cloudspace/lib/python3.14/site-packages/transformers/models/grounding_dino/processing_grounding_dino.py:95: FutureWarning: The key `labels` is will return integer ids in `GroundingDinoProcessor.post_process_grounded_object_detection` output since v4.51.0. Use `text_labels` instead to retrieve string object names.
+  warnings.warn(self.message, FutureWarning)
+  eval_32179597: 20/306 frames, 5.6 s/frame
+  eval_32179597: 40/306 frames, 5.6 s/frame
+  eval_32179597: 60/306 frames, 5.6 s/frame
+  eval_32179597: 80/306 frames, 5.6 s/frame
+  eval_32179597: 100/306 frames, 5.6 s/frame
+  eval_32179597: 120/306 frames, 5.6 s/frame
+  eval_32179597: 140/306 frames, 5.6 s/frame
+  eval_32179597: 160/306 frames, 5.6 s/frame
+  eval_32179597: 180/306 frames, 5.5 s/frame
+  eval_32179597: 200/306 frames, 5.5 s/frame
+  eval_32179597: 220/306 frames, 5.5 s/frame
+  eval_32179597: 240/306 frames, 5.5 s/frame
+  eval_32179597: 260/306 frames, 5.5 s/frame
+  eval_32179597: 280/306 frames, 5.5 s/frame
+  eval_32179597: 300/306 frames, 5.5 s/frame
+eval_32179597: 306 frames, 1207 boxes {'gdino': 896, 'both': 311}, filtered {'too_large': 24, 'yolo_only_low_conf': 2, 'contained_or_group': 511}

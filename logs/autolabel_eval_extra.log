@@ -1,0 +1,32 @@
+nohup: ignoring input
+Loading weights:   0%|          | 0/1182 [00:00<?, ?it/s]Loading weights:  29%|██▉       | 347/1182 [00:00<00:00, 3464.56it/s]Loading weights:  59%|█████▉    | 695/1182 [00:00<00:00, 3471.28it/s]Loading weights:  88%|████████▊ | 1043/1182 [00:00<00:00, 3469.81it/s]Loading weights: 100%|██████████| 1182/1182 [00:00<00:00, 3479.53it/s]
+/home/zeus/miniconda3/envs/cloudspace/lib/python3.14/site-packages/transformers/models/grounding_dino/processing_grounding_dino.py:95: FutureWarning: The key `labels` is will return integer ids in `GroundingDinoProcessor.post_process_grounded_object_detection` output since v4.51.0. Use `text_labels` instead to retrieve string object names.
+  warnings.warn(self.message, FutureWarning)
+  eval_11573674: 20/229 frames, 2.5 s/frame
+  eval_11573674: 40/229 frames, 2.4 s/frame
+  eval_11573674: 60/229 frames, 2.4 s/frame
+  eval_11573674: 80/229 frames, 2.4 s/frame
+  eval_11573674: 100/229 frames, 2.4 s/frame
+  eval_11573674: 120/229 frames, 2.4 s/frame
+  eval_11573674: 140/229 frames, 2.4 s/frame
+  eval_11573674: 160/229 frames, 2.4 s/frame
+  eval_11573674: 180/229 frames, 2.4 s/frame
+  eval_11573674: 200/229 frames, 2.4 s/frame
+  eval_11573674: 220/229 frames, 2.4 s/frame
+eval_11573674: 229 frames, 2138 boxes {'both': 1767, 'gdino': 367, 'yolo': 4}, filtered {'too_large': 0, 'yolo_only_low_conf': 112, 'contained_or_group': 375}
+  eval_32179597: 20/306 frames, 0.0 s/frame
+  eval_32179597: 40/306 frames, 0.0 s/frame
+  eval_32179597: 60/306 frames, 0.0 s/frame
+  eval_32179597: 80/306 frames, 0.0 s/frame
+  eval_32179597: 100/306 frames, 0.0 s/frame
+  eval_32179597: 120/306 frames, 0.0 s/frame
+  eval_32179597: 140/306 frames, 0.0 s/frame
+  eval_32179597: 160/306 frames, 0.0 s/frame
+  eval_32179597: 180/306 frames, 0.0 s/frame
+  eval_32179597: 200/306 frames, 0.0 s/frame
+  eval_32179597: 220/306 frames, 0.0 s/frame
+  eval_32179597: 240/306 frames, 0.0 s/frame
+  eval_32179597: 260/306 frames, 0.0 s/frame
+  eval_32179597: 280/306 frames, 0.0 s/frame
+  eval_32179597: 300/306 frames, 0.0 s/frame
+eval_32179597: 306 frames, 1218 boxes {'gdino': 907, 'both': 311}, filtered {'too_large': 0, 'yolo_only_low_conf': 2, 'contained_or_group': 524}
