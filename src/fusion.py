@@ -1,5 +1,5 @@
 """Merge two labelers' boxes and remove typical auto-label artefacts."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import torch
@@ -8,7 +8,7 @@ from torchvision.ops import box_iou
 
 @dataclass
 class FuseConfig:
-    max_box_frac: float = 0.15    # longest box side vs longest image side; larger = building / group box
+    max_box_frac: float = 0.35    # longest box side vs longest image side; larger = building / group box
     match_iou: float = 0.3        # lenient on purpose: small boxes lose IoU fast on a few pixels of offset
     yolo_only_conf: float = 0.5   # YOLO-only boxes are kept only when confident
     contain_thr: float = 0.8      # fraction of a box lying inside another one
@@ -76,3 +76,14 @@ def fuse(gd, yo, img_shape, cfg=FuseConfig()):
     cm = containment_mask(boxes, cfg.contain_thr)
     stats["contained_or_group"] = int((~cm).sum())
     return boxes[cm], scores[cm], [s for s, k in zip(sources, cm) if k], stats
+
+
+def filtered_out(gd, yo, img_shape, cfg=FuseConfig()):
+    """Boxes removed by the filters (too large, contained / group), to show them to the reviewer."""
+    long_side = max(img_shape[:2])
+    too_large = [b[~size_mask(b, long_side, cfg.max_box_frac)] for b, _ in (gd, yo)]
+    pre, _, _, _ = fuse(gd, yo, img_shape, replace(cfg, contain_thr=1.01))  # containment disabled
+    kept, _, _, _ = fuse(gd, yo, img_shape, cfg)
+    kept_set = {tuple(b) for b in kept.round(1)}
+    contained = np.array([b for b in pre.round(1) if tuple(b) not in kept_set], np.float32).reshape(-1, 4)
+    return np.concatenate(too_large + [contained])

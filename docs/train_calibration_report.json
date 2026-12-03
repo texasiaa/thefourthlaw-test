@@ -1,0 +1,63 @@
+{
+  "frames": 8,
+  "counts": {
+    "unresolved_labels": 0,
+    "unchanged": 197,
+    "removed": 114,
+    "fixed": 24,
+    "restored_maybe_missed": 3,
+    "restored_filtered": 2,
+    "drawn_new": 10,
+    "auto_boxes": 335,
+    "reviewed_vehicles": 236,
+    "shown_maybe_missed": 33,
+    "shown_filtered": 51
+  },
+  "auto_precision": 0.66,
+  "auto_recall": 0.936,
+  "filtered_restore_rate": 0.039,
+  "maybe_missed_restore_rate": 0.091,
+  "drawn_new_median_px": 9.64031982421875,
+  "groups": {
+    "both|0.0-0.3": {
+      "kept": 0,
+      "total": 8,
+      "precision": 0.0
+    },
+    "both|0.3-0.4": {
+      "kept": 9,
+      "total": 19,
+      "precision": 0.474
+    },
+    "both|0.4-0.5": {
+      "kept": 28,
+      "total": 33,
+      "precision": 0.848
+    },
+    "both|0.5+": {
+      "kept": 105,
+      "total": 113,
+      "precision": 0.929
+    },
+    "gdino|0.0-0.3": {
+      "kept": 13,
+      "total": 57,
+      "precision": 0.228
+    },
+    "gdino|0.3-0.4": {
+      "kept": 49,
+      "total": 82,
+      "precision": 0.598
+    },
+    "gdino|0.4-0.5": {
+      "kept": 17,
+      "total": 22,
+      "precision": 0.773
+    },
+    "yolo|0.5+": {
+      "kept": 0,
+      "total": 1,
+      "precision": 0.0
+    }
+  }
+}
