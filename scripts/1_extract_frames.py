@@ -1,4 +1,12 @@
-"""Extract frames from videos at a fixed sampling rate and save per-clip metadata."""
+"""Extract frames from videos at a fixed sampling rate and save per-clip metadata.
+
+Usage:
+    python scripts/1_extract_frames.py --pattern "train_*.mp4" --fps 3 --out data/train/frames
+    python scripts/1_extract_frames.py --pattern "eval_*.mp4" --fps 10 --out data/eval/frames
+
+Output: <out>/<clip>/<clip>_<frame_idx>.jpg + <out>/<clip>/meta.json
+"""
+
 import argparse
 import json
 from pathlib import Path
