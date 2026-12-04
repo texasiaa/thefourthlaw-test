@@ -8,8 +8,8 @@ as tiled inference (src/tiling.make_tiles), so small distant vehicles keep their
 Step 2: train from scratch (custom architecture, no pretrained weights) with Ultralytics.
 
 Usage:
-    python scripts/6_train.py --epochs 1 --fraction 0.02 --device cpu --name smoke   # CPU smoke test
-    python scripts/6_train.py                                                         # full run, GPU
+    python scripts/6_train.py --time 0 --epochs 1 --fraction 0.02 --device cpu --name smoke  # CPU smoke test
+    python scripts/6_train.py                    # full run, GPU: 1 h budget, stop after 40 epochs w/o improvement
     python scripts/6_train.py --rebuild-tiles                                         # after 5_build_dataset
 """
 import argparse
@@ -93,9 +93,14 @@ def main():
     p.add_argument("--empty-frac", type=float, default=0.2)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--model", default="configs/yolo11-p2-tiny.yaml")
-    p.add_argument("--epochs", type=int, default=300)
-    p.add_argument("--patience", type=int, default=50)
-    p.add_argument("--batch", type=int, default=32)
+    p.add_argument("--epochs", type=int, default=300, help="ignored when --time > 0")
+    p.add_argument("--time", type=float, default=1.0,
+                   help="training budget in hours; Ultralytics fits the epoch count and LR schedule to it (0 = off)")
+    p.add_argument("--patience", type=int, default=40, help="stop after this many epochs without val improvement")
+    p.add_argument("--batch", type=int, default=64,
+                   help="= Ultralytics nominal batch (nbs 64): one optimizer step per batch, no grad accumulation")
+    p.add_argument("--cache", default="disk", choices=["disk", "ram", "none"],
+                   help="disk: decoded tiles saved as .npy (~1.2 MB each), skips JPEG decoding every epoch")
     p.add_argument("--workers", type=int, default=8)
     p.add_argument("--fraction", type=float, default=1.0, help="share of train tiles, for smoke tests")
     p.add_argument("--scale", type=float, default=0.25,
@@ -111,8 +116,9 @@ def main():
 
     from ultralytics import YOLO
     model = YOLO(args.model)
-    model.train(data=str(args.tiles / "data.yaml"), imgsz=args.tile, epochs=args.epochs, patience=args.patience,
-                batch=args.batch, workers=args.workers, fraction=args.fraction, scale=args.scale, device=args.device,
+    model.train(data=str(args.tiles / "data.yaml"), imgsz=args.tile, epochs=args.epochs, time=args.time or None,
+                patience=args.patience, batch=args.batch, workers=args.workers, fraction=args.fraction,
+                cache=False if args.cache == "none" else args.cache, scale=args.scale, device=args.device,
                 pretrained=False, seed=args.seed, project=str(ROOT / "runs"), name=args.name, exist_ok=True)
 
 
