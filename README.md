@@ -122,22 +122,27 @@ Eval labels have to be right, but checking ~3,000 boxes frame by frame was too s
 | Time to first detection, median (mean) | 0.0 s (0.3 s) | 1.9 s (3.6 s) |
 | Detected within 1 s | 61 / 68 | 2 / 8 |
 
-Another 1346 detections are so small that they would be beyond 400 m; none of them is a vehicle.
+Another 1346 detections are so small that they would be beyond 400 m; none matches a vehicle (tiny false
+alarms and pieces of vehicles cut at tile borders).
 
 **What the numbers say:**
 - **Near:** almost every vehicle is noticed within a second, but it is lost in about half of the frames, and
   59% of detections are false.
-- **Far:** the detector is close to blind: 3 of 8 vehicles are never found. With 8 vehicles these numbers are
+- **Far:** most far eval vehicles are missed: 3 of 8 are never found. With 8 vehicles these numbers are
   rough.
 - **Val was misleading:** mAP 0.79 on val vs 0.29 on eval. Val frames come from the same four scenes as train
   and have the same label errors, so val showed how well the model fits those scenes, not new ones.
 
-**Likely causes** (still to confirm on frames):
-1. 32179597 is shot much lower than any train clip, so its vehicles are larger than anything the model saw.
-2. The auto-labels were weakest on far vehicles, so the model was partly taught that small vehicles are background.
-3. The train labels still contain half-car boxes from tile borders (a cleanup was added after training).
-
-Predictions on eval frames: `docs/eval_frames/`. Video: TBD.
+**Causes** (checked on frames):
+1. **Far misses come from the view, not the distance.** On val the same model finds 79% of 200–400 m
+   vehicles (94% on the 1080p clip 8968356). In 11573674 every 200–400 m vehicle sits in a hazy strip at the
+   top of the frame where the camera looks toward the horizon, the kind of view dropped from train
+   (8457857, frames 360–400). The model scores them low. Some interpolated eval boxes in that strip are also
+   off the vehicle.
+2. **32179597 is shot much lower than any train clip:** 95% of its eval boxes are longer than 200 px, vs 7% of
+   train boxes.
+3. **Half-car boxes:** the train labels still contain pieces of vehicles cut at tile borders (the cleanup was
+   added after training), and the detector repeats them, which costs precision.
 
 ## What next
 
@@ -165,7 +170,6 @@ python scripts/5_build_dataset.py
 python scripts/6_train.py                             # GPU, 1 h
 python scripts/7_build_tracks.py --split data/eval    # applies review/eval_tracks/
 python scripts/8_evaluate.py --weights runs/p2tiny_tiles640/weights/best.pt
-python scripts/9_render_video.py
 ```
 
 Steps 3–4 build the CVAT review package and count corrections. Side experiments: `experiments/`.
