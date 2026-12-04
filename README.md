@@ -23,6 +23,8 @@ pip install -r requirements.txt
 bash scripts/0_download_videos.sh
 python scripts/1_extract_frames.py --pattern "train_*.mp4" --fps 3 --out data/train/frames
 python scripts/1_extract_frames.py --pattern "eval_*.mp4" --fps 10 --out data/eval/frames
+python scripts/2_autolabel.py --split data/eval
+python scripts/7_build_tracks.py --split data/eval
 
 ## Labels
 
@@ -60,6 +62,17 @@ at first were all seam slivers.
 **Train labels were built before this step** (old fusion). Rebuild them with
 `python scripts/2_autolabel.py --split data/train --fuse-only` + `scripts/5_build_dataset.py` before retraining;
 `docs/train_calibration_report.json` was also computed with the old fusion.
+
+### Eval vehicle tracks
+`scripts/7_build_tracks.py` links the eval auto-labels (score >= 0.3) into one track per vehicle, the
+ground truth for time-to-first-detection: Hungarian on IoU of a constant-velocity prediction, center-distance
+fallback for small fast boxes, camera-motion compensation (ORB + affine), 0.5 s gaps bridged and interpolated,
+tracks under 5 hits and tracks nested inside another track dropped.
+- 32179597: 18 tracks; 12 vehicles, each a single ID; 6 auto-label false positives (benches, roadside
+  signs, an AC unit on a truck) to remove in review
+- 11573674: 68 tracks, first seen 55 at 0-200 m, 12 at 200-400 m, 1 beyond
+No fragmented tracks left on either clip after the seam cleanup. A shape-change gate on matches was tried and
+removed: it split vehicles entering at the image edge and lost their first sighting.
 
 ## Training
 
