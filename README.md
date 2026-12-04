@@ -94,6 +94,18 @@ up late or missed and needed review. Far-band numbers rest on the review more th
 
 ## Eval setup
 
+### Matching rule (fixed before any eval result, rule 1)
+- **mAP@0.5**: standard, a detection matches a GT box at IoU >= 0.5.
+- **Detection rate and precision per range band**: a detection matches a GT box if IoU >= 0.3, or, for small
+  GT boxes, if its center lies within half the GT box diagonal of the GT center. Small = COCO small object,
+  area < 32^2 px in full-resolution frame pixels (Lin et al., *Microsoft COCO: Common Objects in Context*, 2014). Reason: most far GT boxes
+  are 10-20 px, where a 2-3 px offset already drops IoU under 0.5.
+- One-to-one matching per frame, detections in descending score order (greedy, as in COCO).
+- **Ignore** tracks (first seen beyond 400 m): a detection matching one is neither a hit nor a false positive,
+  and the track is not counted as missed.
+- The range band of a GT box is its own range at that frame; time-to-first-detection uses the band at the
+  track's first-visible frame.
+
 ## Results
 
 ## What next
