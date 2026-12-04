@@ -43,6 +43,24 @@ Labeling speed on GPU: 2.5-5.6 s/frame.
 Reproduce from the cached predictions (no GPU): `python scripts/2_autolabel.py --split data/train --fuse-only`
 (likewise for `data/eval`).
 
+### Tile-seam cleanup (added after the train labels were built)
+Tiled inference (1024 px tiles, 20% overlap) leaves pieces of vehicles cut by tile borders: half-cars,
+vertical slivers along tile columns, wheel strips under semis. A strip inside a semi's box also made the
+containment filter drop the semi as a "group box". Fix in `src/fusion.py`, run per labeler before fusion:
+- a box counts as cut only when an edge lies on a tile border on the side the tile could not see
+- a cut box with a full box for the same vehicle (covers >= 70% of it, crosses the seam) is dropped
+- two halves cut on the facing borders of neighbouring tiles and aligned along the seam are merged
+- anything else is kept, so no vehicle loses its only box; no aspect-ratio filter (trucks are 3-4:1)
+- group box = contains 2+ *separate* boxes; overlapping parts of one vehicle no longer count
+
+Effect on eval (score >= 0.3): 32179597 1079 -> 933 boxes, 11573674 1885 -> 1851; every old box still has
+a counterpart except a strip under a van and an 18 px sliver at the image edge. The "lane markings" suspected
+at first were all seam slivers.
+
+**Train labels were built before this step** (old fusion). Rebuild them with
+`python scripts/2_autolabel.py --split data/train --fuse-only` + `scripts/5_build_dataset.py` before retraining;
+`docs/train_calibration_report.json` was also computed with the old fusion.
+
 ## Training
 
 ## Eval setup
