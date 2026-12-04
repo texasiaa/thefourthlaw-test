@@ -3,9 +3,19 @@
 Input: fused auto-labels from <split>/predictions/<clip>.json, score >= 0.3 (same cut as train labels).
 Output: <split>/tracks/<clip>.json
   {"clip", "fps", "config", "tracks": [{"id", "first_time_s", "last_time_s", "first_range_m", "first_band",
-    "min_range_m", "n_hits", "boxes": [{"file", "time_s", "box": xyxy, "score", "interp"}]}]}
-Gaps inside a track (missed detections, up to max_gap frames) are filled by linear interpolation,
-marked interp=true.
+    "min_range_m", "n_hits", "n_back", "ignore", "ignore_reason", "review",
+    "boxes": [{"file", "time_s", "box": xyxy, "score", "src": "det" | "back" | "manual" | "interp"}]}]}
+
+Steps per clip:
+  1. track the fused boxes over the score cut (tracker below); gaps are filled by linear interpolation
+  2. review (review/eval_tracks/<clip>.json, decisions by a human): vehicles confirmed in review that only
+     have boxes under the cut are recovered by a second tracking pass on those boxes; merges; drops
+  3. backward extension: the auto-labels pick small far vehicles up late, so every track whose first box is
+     mid-image (not at the border, not at frame 0) is followed back by template matching (src "back")
+  4. first-visible frames picked by a human (review "start_at") override 3: boxes before the first track box
+     are extrapolated back along the track's motion and clipped to the image (src "manual")
+  5. tracks first seen beyond the last range band (> 400 m) are kept but marked ignore: a detection on them
+     is neither a hit nor a false positive
 
 Tracker (offline, per frame):
   1. camera motion: ORB features + RANSAC partial affine between consecutive frames (drone moves);
@@ -32,11 +42,13 @@ import cv2
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 from src.distance import band_of, box_range_m  # noqa: E402
 from src.utils import pred_arrays  # noqa: E402
 
 SCORE_THR = 0.3
+LOW_SCORE = 0.2  # under the labelers' floor (0.25): every fused box below the cut
 
 
 @dataclass
@@ -198,50 +210,226 @@ def drop_nested(tracks, cfg):
     return [tracks[i] for i in kept]
 
 
+# ---------------------------------------------------------------- backward extension
+
+@dataclass
+class ExtendConfig:
+    match_thr: float = 0.8      # normalized cross-correlation needed to keep following the vehicle back
+    min_side: int = 10          # px; smaller templates match static background as well as the vehicle
+    max_back: int = 50          # frames (5 s at 10 fps)
+    min_search: int = 12        # px, search radius around the predicted position
+    border: float = 2.0         # px: a box this close to the image border is entering, stop there
+
+
+def touches_border(box, w, h, tol):
+    return box[0] <= tol or box[1] <= tol or box[2] >= w - tol or box[3] >= h - tol
+
+
+def center(b):
+    b = np.asarray(b, np.float32)
+    return (b[:2] + b[2:]) / 2
+
+
+def extend_back(trk, read, w, h, cfg):
+    """Follow a track back in time from its first box by template matching (the auto-labels pick small far
+    vehicles up late). Stops when the match drops below match_thr, the box reaches the image border, or at
+    frame 0. Adds boxes with src "back"; returns how many."""
+    pos0 = min(trk)
+    box0 = np.asarray(trk[pos0]["box"], np.float32)
+    if pos0 == 0 or touches_border(box0, w, h, cfg.border):
+        return 0
+    det = sorted(p for p, e in trk.items() if e["src"] == "det")[:6]
+    v = (center(trk[det[-1]]["box"]) - center(box0)) / max(det[-1] - pos0, 1) if len(det) > 1 else np.zeros(2)
+    x1, y1, x2, y2 = np.round(box0).astype(int)
+    bw, bh = x2 - x1, y2 - y1
+    if min(bw, bh) < cfg.min_side:
+        return 0
+    tmpl = read(pos0)[y1:y2, x1:x2]
+    radius = int(max(cfg.min_search, 0.5 * max(bw, bh), 2 * np.abs(v).max()))
+    c, added = center(box0), 0
+    for q in range(pos0 - 1, max(pos0 - cfg.max_back, 0) - 1, -1):
+        pred = c - v
+        sx1, sy1 = int(max(pred[0] - bw / 2 - radius, 0)), int(max(pred[1] - bh / 2 - radius, 0))
+        sx2, sy2 = int(min(pred[0] + bw / 2 + radius, w)), int(min(pred[1] + bh / 2 + radius, h))
+        win = read(q)[sy1:sy2, sx1:sx2]
+        if win.shape[0] < bh or win.shape[1] < bw:
+            break
+        _, score, _, (mx, my) = cv2.minMaxLoc(cv2.matchTemplate(win, tmpl, cv2.TM_CCOEFF_NORMED))
+        if score < cfg.match_thr:
+            break
+        box = np.array([sx1 + mx, sy1 + my, sx1 + mx + bw, sy1 + my + bh], np.float32)
+        trk[q] = {"box": box, "score": None, "src": "back", "match": round(float(score), 3)}
+        added += 1
+        c = center(box)
+        if touches_border(box, w, h, cfg.border):
+            break
+    return added
+
+
+def merge_duplicates(tracks, notes, min_iou=0.5, min_shared=3):
+    """Two vehicles can't hold the same box at the same time: tracks overlapping on their shared frames
+    (mean IoU >= min_iou over >= min_shared frames) are fragments of one vehicle (often revealed only once
+    extended back) and are merged; detected boxes win over extended / interpolated ones."""
+    rank = {"det": 0, "interp": 1, "back": 2, "manual": 3}
+    merged = True
+    while merged:
+        merged = False
+        for i in range(len(tracks)):
+            for j in range(i + 1, len(tracks)):
+                shared = sorted(set(tracks[i]) & set(tracks[j]))
+                if len(shared) < min_shared:
+                    continue
+                ious = [iou_matrix(tracks[i][p]["box"], tracks[j][p]["box"])[0, 0] for p in shared]
+                if np.mean(ious) < min_iou:
+                    continue
+                for p, e in tracks[j].items():
+                    if p not in tracks[i] or rank[e["src"]] < rank[tracks[i][p]["src"]]:
+                        tracks[i][p] = e
+                notes[i] += notes[j] + [f"merged a duplicate track ({len(shared)} shared frames)"]
+                del tracks[j], notes[j]
+                merged = True
+                break
+            if merged:
+                break
+    return tracks, notes
+
+
+def set_start(trk, start_pos, w, h):
+    """Human-picked first-visible frame. Earlier than the track's first box: boxes are extrapolated back along
+    the track's early motion (constant velocity, size held) and clipped to the image (a vehicle entering at
+    the edge is partly outside), src "manual". Later: boxes before it are removed."""
+    pos0 = min(trk)
+    for q in [q for q in trk if q < start_pos]:
+        del trk[q]
+    if start_pos >= pos0:
+        return
+    early = sorted(trk)[:10]
+    b0, b1 = np.asarray(trk[early[0]]["box"], np.float32), np.asarray(trk[early[-1]]["box"], np.float32)
+    v = center(b1) - center(b0)
+    v = v / max(early[-1] - early[0], 1)
+    for q in range(start_pos, pos0):
+        box = b0 - np.tile(v, 2) * (pos0 - q)
+        box[[0, 2]] = box[[0, 2]].clip(0, w)
+        box[[1, 3]] = box[[1, 3]].clip(0, h)
+        if box[2] - box[0] < 1 or box[3] - box[1] < 1:  # fully outside: widen to a 1 px sliver at the edge
+            box[[0, 2]] = (0, 1) if box[0] <= 0 else (w - 1, w)
+        trk[q] = {"box": box, "score": None, "src": "manual"}
+
+
+# ---------------------------------------------------------------- review
+
+def load_review(path):
+    """Human review decisions per clip (review/eval_tracks/<clip>.json). Tracks are referenced by an anchor
+    (first_file + first_box at review time), because track ids change whenever tracks are rebuilt."""
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def find(tracks, frames, anchor, min_iou=0.5):
+    """Index of the track holding a box that overlaps the anchor box in the anchor's frame."""
+    pos = next(i for i, f in enumerate(frames) if f["file"] == anchor["first_file"])
+    best, best_iou = None, min_iou
+    for i, trk in enumerate(tracks):
+        if pos in trk:
+            iou = iou_matrix(trk[pos]["box"], anchor["first_box"])[0, 0]
+            if iou >= best_iou:
+                best, best_iou = i, iou
+    if best is None:
+        raise SystemExit(f"review anchor not found: {anchor['first_file']} {anchor['first_box']}")
+    return best
+
+
+def apply_review(tracks, review, frames, notes):
+    """Merges and drops from the review; returns the remaining tracks and their notes."""
+    gone = set()
+    for m in review.get("merge", []):
+        keep = find(tracks, frames, m["anchors"][str(m["keep"])])
+        other = find(tracks, frames, m["anchors"][str(m["absorb"])])
+        if m.get("mode") == "union":  # a towed trailer: one box around both, in every frame either is seen
+            for pos, e in tracks[other].items():
+                if pos in tracks[keep]:
+                    a, b = np.asarray(tracks[keep][pos]["box"]), np.asarray(e["box"])
+                    tracks[keep][pos] = {**tracks[keep][pos],
+                                         "box": np.concatenate([np.minimum(a[:2], b[:2]), np.maximum(a[2:], b[2:])])}
+                else:
+                    tracks[keep][pos] = e
+        elif m.get("mode") == "join":  # fragments of one vehicle in sequence; gaps are interpolated later
+            for pos, e in tracks[other].items():
+                tracks[keep].setdefault(pos, e)
+        else:  # the absorbed track is the kept one's earlier part, up to absorb_until_s; the rest is dropped
+            for pos, e in tracks[other].items():
+                if pos not in tracks[keep] and frames[pos]["time_s"] <= m["absorb_until_s"]:
+                    tracks[keep][pos] = e
+        gone.add(other)
+        notes[keep].append(f"merged: {m['reason']}")
+    for anchor in review.get("drop", {}).values():
+        gone.add(find(tracks, frames, anchor))
+    return [t for i, t in enumerate(tracks) if i not in gone], [n for i, n in enumerate(notes) if i not in gone]
+
+
 # ---------------------------------------------------------------- pipeline
 
-def load_frames(clip_dir, preds, frames, w, h, score_thr, gmc):
-    """Yield (image or None, boxes, scores) per frame: fused boxes over the score cut, clipped to the image
-    like the label files (src.utils.clip_boxes), scores kept aligned."""
-    for fr in frames:
+def load_frames(clip_dir, preds, frames, w, h, score_lo, score_hi, gmc, exclude=None):
+    """Yield (image or None, boxes, scores) per frame: fused boxes with score_lo <= score < score_hi, clipped
+    to the image like the label files (src.utils.clip_boxes), scores kept aligned.
+    exclude: {frame_pos: boxes}; boxes overlapping those (IoU >= 0.2) are skipped."""
+    for pos, fr in enumerate(frames):
         boxes, scores = pred_arrays(preds[fr["file"]]["fused"])
-        keep = scores >= score_thr
+        keep = (scores >= score_lo) & (scores < score_hi)
         boxes, scores = boxes[keep], scores[keep]
         boxes[:, [0, 2]] = boxes[:, [0, 2]].clip(0, w)
         boxes[:, [1, 3]] = boxes[:, [1, 3]].clip(0, h)
         ok = (boxes[:, 2] - boxes[:, 0] >= 2) & (boxes[:, 3] - boxes[:, 1] >= 2)
+        boxes, scores = boxes[ok], scores[ok]
+        if exclude is not None and pos in exclude and len(boxes):
+            free = iou_matrix(boxes, exclude[pos]).max(1) < 0.2
+            boxes, scores = boxes[free], scores[free]
         img = cv2.imread(str(clip_dir / fr["file"])) if gmc else None
-        yield img, boxes[ok], scores[ok]
+        yield img, boxes, scores
 
 
-def track_record(tid, obs, frames, w, h):
-    """One output track: observed boxes plus linearly interpolated ones in the gaps, range at first sight."""
-    def entry(pos, box, score, interp):
-        return {"file": frames[pos]["file"], "time_s": frames[pos]["time_s"],
-                "box": [round(float(v), 1) for v in box], "score": score, "interp": interp}
+def to_dict(obs):
+    """Tracker output [(pos, box, score)] -> {pos: {"box", "score", "src"}}."""
+    return {pos: {"box": box, "score": round(score, 4), "src": "det"} for pos, box, score in obs}
 
-    entries = []
-    for k, (pos, box, score) in enumerate(obs):
-        entries.append(entry(pos, box, round(score, 4), False))
-        if k + 1 < len(obs):
-            nxt_pos, nxt_box, _ = obs[k + 1]
-            for q in range(pos + 1, nxt_pos):
-                a = (q - pos) / (nxt_pos - pos)
-                entries.append(entry(q, (1 - a) * box + a * nxt_box, None, True))
+
+def track_record(tid, trk, frames, w, h, notes):
+    """One output track: its boxes plus linearly interpolated ones in the gaps (src "det" | "back" | "interp"),
+    range at first sight; tracks first seen beyond the last range band are kept but marked ignore."""
+    filled = dict(trk)
+    ps = sorted(trk)
+    for a, b in zip(ps, ps[1:]):
+        for q in range(a + 1, b):
+            t = (q - a) / (b - a)
+            filled[q] = {"box": (1 - t) * np.asarray(trk[a]["box"]) + t * np.asarray(trk[b]["box"]),
+                         "score": None, "src": "interp"}
+    entries = [{"file": frames[q]["file"], "time_s": frames[q]["time_s"],
+                "box": [round(float(v), 1) for v in filled[q]["box"]],
+                **{k: v for k, v in filled[q].items() if k != "box"}} for q in sorted(filled)]
     ranges = box_range_m([e["box"] for e in entries], w, h)
+    first_band = band_of(float(ranges[0]))
+    ignore = first_band.startswith(">")
     return {"id": tid, "first_time_s": entries[0]["time_s"], "last_time_s": entries[-1]["time_s"],
-            "first_range_m": round(float(ranges[0]), 1), "first_band": band_of(float(ranges[0])),
-            "min_range_m": round(float(ranges.min()), 1), "n_hits": len(obs), "boxes": entries}
+            "first_range_m": round(float(ranges[0]), 1), "first_band": first_band,
+            "min_range_m": round(float(ranges.min()), 1),
+            "n_hits": sum(e["src"] == "det" for e in entries), "n_back": sum(e["src"] == "back" for e in entries),
+            "n_manual": sum(e["src"] == "manual" for e in entries),
+            "ignore": ignore, "ignore_reason": f"first seen at {first_band} m" if ignore else None,
+            "review": notes, "boxes": entries}
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--split", type=Path, default=Path("data/eval"))
     p.add_argument("--score-thr", type=float, default=SCORE_THR)
+    p.add_argument("--low-score", type=float, default=LOW_SCORE,
+                   help="floor of the second pass that recovers vehicles confirmed in review")
     p.add_argument("--no-gmc", action="store_true", help="no camera-motion compensation")
+    p.add_argument("--review-dir", type=Path, default=ROOT / "review" / "eval_tracks",
+                   help="human review decisions, <clip>.json (tracked in git: the GT must be reproducible)")
+    p.add_argument("--no-review", action="store_true", help="ignore the review decisions")
     args = p.parse_args()
 
-    cfg = TrackConfig()
+    cfg, ecfg = TrackConfig(), ExtendConfig()
     out_dir = args.split / "tracks"
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -249,22 +437,62 @@ def main():
         meta = json.loads((clip_dir / "meta.json").read_text())
         preds = json.loads((args.split / "predictions" / f"{clip_dir.name}.json").read_text())["frames"]
         frames, w, h = meta["frames"], meta["width"], meta["height"]
+        review = {} if args.no_review else load_review(args.review_dir / f"{clip_dir.name}.json")
 
-        all_obs = track_clip(load_frames(clip_dir, preds, frames, w, h, args.score_thr, not args.no_gmc), cfg)
-        tracks = [track_record(i, obs, frames, w, h) for i, obs in enumerate(all_obs)]
+        obs = track_clip(load_frames(clip_dir, preds, frames, w, h, args.score_thr, np.inf, not args.no_gmc), cfg)
+        tracks = [to_dict(o) for o in obs]
+        notes = [[] for _ in tracks]
+
+        # vehicles confirmed in review that only have boxes under the score cut: second pass on those boxes
+        n_added = 0
+        if review.get("add_from_low_score"):
+            taken = {}
+            for trk in tracks:
+                for pos, e in trk.items():
+                    taken.setdefault(pos, []).append(e["box"])
+            taken = {k: np.array(v, np.float32) for k, v in taken.items()}
+            low = [to_dict(o) for o in track_clip(load_frames(clip_dir, preds, frames, w, h, args.low_score,
+                                                              args.score_thr, False, taken), cfg)]
+            for a in review["add_from_low_score"]:
+                tracks.append(low[find(low, frames, a)])
+                notes.append([f"added from boxes under the score cut: {a['note']}"])
+                n_added += 1
+
+        tracks, notes = apply_review(tracks, review, frames, notes)
+
+        cache = {}
+
+        def read(pos):
+            if pos not in cache:
+                if len(cache) > 40:
+                    cache.clear()
+                cache[pos] = cv2.imread(str(clip_dir / frames[pos]["file"]))
+            return cache[pos]
+
+        for trk, n in zip(tracks, notes):
+            k = extend_back(trk, read, w, h, ecfg)
+            if k:
+                n.append(f"extended back {k} frames by template matching")
+        tracks, notes = merge_duplicates(tracks, notes)
+        for st in review.get("start_at", []):  # human-picked first-visible frames, after extension and merges
+            i = find(tracks, frames, st["anchor"])
+            pos = min(range(len(frames)), key=lambda k: abs(frames[k]["time_s"] - st["time_s"]))
+            set_start(tracks[i], pos, w, h)
+            notes[i].append(f"first visible set by review: {st['time_s']} s ({st['reason']})")
+
+        order = sorted(range(len(tracks)), key=lambda i: min(tracks[i]))
+        records = [track_record(k, tracks[i], frames, w, h, notes[i]) for k, i in enumerate(order)]
         out = {"clip": clip_dir.name, "fps": meta["effective_fps"], "score_thr": args.score_thr,
-               "gmc": not args.no_gmc, "config": asdict(cfg), "tracks": tracks}
+               "gmc": not args.no_gmc, "config": asdict(cfg), "extend_config": asdict(ecfg),
+               "review_applied": bool(review), "tracks": records}
         (out_dir / f"{clip_dir.name}.json").write_text(json.dumps(out))
 
-        n_dets = sum(int((pred_arrays(preds[fr["file"]]["fused"])[1] >= args.score_thr).sum()) for fr in frames)
-        n_used = sum(t["n_hits"] for t in tracks)
-        n_interp = sum(e["interp"] for t in tracks for e in t["boxes"])
-        lens = np.array([t["last_time_s"] - t["first_time_s"] for t in tracks])
-        bands = Counter(t["first_band"] for t in tracks)
-        print(f"{clip_dir.name}: {len(tracks)} tracks from {n_dets} boxes "
-              f"({n_used} in tracks, {n_dets - n_used} dropped as short/unlinked, {n_interp} interpolated); "
-              f"duration s p25/p50/p90 {np.percentile(lens, [25, 50, 90]).round(1).tolist()}; "
-              f"first-seen band {dict(sorted(bands.items()))}", flush=True)
+        bands = Counter(r["first_band"] for r in records)
+        ext = [r["n_back"] for r in records if r["n_back"]]
+        print(f"{clip_dir.name}: {len(records)} tracks ({n_added} added in review, "
+              f"{len(review.get('drop', {}))} dropped, {len(review.get('merge', []))} merged); "
+              f"{len(ext)} extended back, median {np.median(ext) if ext else 0:.0f} frames; "
+              f"first-seen band {dict(sorted(bands.items()))}; ignore {sum(r['ignore'] for r in records)}", flush=True)
 
 
 if __name__ == "__main__":

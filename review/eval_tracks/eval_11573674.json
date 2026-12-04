@@ -1,0 +1,429 @@
+{
+ "clip": "eval_11573674",
+ "status": "draft: first pass by Claude, needs human confirmation",
+ "drop": {},
+ "merge": [
+  {
+   "keep": 34,
+   "absorb": 31,
+   "reason": "same red recovery truck; 31 follows it t8.9-9.2 then drifts onto white vehicles; first sighting 8.9",
+   "anchors": {
+    "31": {
+     "first_file": "eval_11573674_000534.jpg",
+     "first_box": [
+      0.3,
+      926.9,
+      17.3,
+      984.1
+     ],
+     "first_time_s": 8.9,
+     "first_range_m": 86.9
+    },
+    "34": {
+     "first_file": "eval_11573674_000570.jpg",
+     "first_box": [
+      194.1,
+      919.8,
+      284.5,
+      990.3
+     ],
+     "first_time_s": 9.5,
+     "first_range_m": 55.0
+    }
+   },
+   "absorb_until_s": 9.2
+  },
+  {
+   "keep": 59,
+   "absorb": 60,
+   "mode": "union",
+   "reason": "towed flatbed trailer, part of the pickup",
+   "anchors": {
+    "59": {
+     "first_file": "eval_11573674_001170.jpg",
+     "first_box": [
+      0.4,
+      961.7,
+      14.0,
+      988.3
+     ],
+     "first_time_s": 19.5
+    },
+    "60": {
+     "first_file": "eval_11573674_001188.jpg",
+     "first_box": [
+      0.1,
+      966.9,
+      47.7,
+      996.8
+     ],
+     "first_time_s": 19.8
+    }
+   }
+  },
+  {
+   "keep": 63,
+   "absorb": 54,
+   "mode": "join",
+   "reason": "one far-road car seen in fragments: same lane (y~41), speed (85-95 px/s) and size (19x9); #54 extrapolated to 17.3 s lands 5 px from #60's start, #60 and #63 share the box at 18.2 s",
+   "anchors": {
+    "63": {
+     "first_file": "eval_11573674_001092.jpg",
+     "first_box": [
+      391.9,
+      36.1,
+      411.5,
+      45.3
+     ],
+     "first_time_s": 18.2
+    },
+    "54": {
+     "first_file": "eval_11573674_000876.jpg",
+     "first_box": [
+      60.7,
+      35.9,
+      80.4,
+      45.2
+     ],
+     "first_time_s": 14.6
+    }
+   }
+  },
+  {
+   "keep": 63,
+   "absorb": 60,
+   "mode": "join",
+   "reason": "one far-road car seen in fragments: same lane (y~41), speed (85-95 px/s) and size (19x9); #54 extrapolated to 17.3 s lands 5 px from #60's start, #60 and #63 share the box at 18.2 s",
+   "anchors": {
+    "63": {
+     "first_file": "eval_11573674_001092.jpg",
+     "first_box": [
+      391.9,
+      36.1,
+      411.5,
+      45.3
+     ],
+     "first_time_s": 18.2
+    },
+    "60": {
+     "first_file": "eval_11573674_001038.jpg",
+     "first_box": [
+      312.5,
+      35.5,
+      332.3,
+      45.1
+     ],
+     "first_time_s": 17.3
+    }
+   }
+  },
+  {
+   "keep": 54,
+   "absorb": 66,
+   "mode": "join",
+   "reason": "same far-road car: drives behind a white truck 19.8-20.2 s and reappears; #54 ends at x=529 at 19.7 s, predicted x~580 at 20.3 s, #66 starts at x=574",
+   "anchors": {
+    "54": {
+     "first_file": "eval_11573674_000876.jpg",
+     "first_box": [
+      60.7,
+      35.9,
+      80.4,
+      45.2
+     ],
+     "first_time_s": 14.6
+    },
+    "66": {
+     "first_file": "eval_11573674_001224.jpg",
+     "first_box": [
+      572.5,
+      37.9,
+      593.0,
+      48.1
+     ],
+     "first_time_s": 20.4
+    }
+   }
+  },
+  {
+   "keep": 26,
+   "absorb": 69,
+   "mode": "join",
+   "reason": "same dark SUV going round the roundabout: reaches the right image edge 17.9-18.7 s, half out of frame 18.9-19.5 s, comes back as #69 at 20.4 s",
+   "anchors": {
+    "26": {
+     "first_file": "eval_11573674_000720.jpg",
+     "first_box": [
+      767.5,
+      39.3,
+      787.8,
+      50.4
+     ],
+     "first_time_s": 12.0
+    },
+    "69": {
+     "first_file": "eval_11573674_001230.jpg",
+     "first_box": [
+      1058.2,
+      36.8,
+      1076.1,
+      48.4
+     ],
+     "first_time_s": 20.5
+    }
+   }
+  },
+  {
+   "keep": 20,
+   "absorb": 26,
+   "mode": "join",
+   "reason": "same far-road car: #20 ends at x=248 at 5.8 s, #26 extrapolated back to 5.8 s is at x=257, same lane and size (20x11)",
+   "anchors": {
+    "20": {
+     "first_file": "eval_11573674_000288.jpg",
+     "first_box": [
+      131.3,
+      32.5,
+      149.8,
+      42.8
+     ],
+     "first_time_s": 4.8
+    },
+    "26": {
+     "first_file": "eval_11573674_000720.jpg",
+     "first_box": [
+      767.5,
+      39.3,
+      787.8,
+      50.4
+     ],
+     "first_time_s": 12.0
+    }
+   }
+  }
+ ],
+ "add_from_low_score": [
+  {
+   "first_file": "eval_11573674_000000.jpg",
+   "first_box": [
+    969.3,
+    15.0,
+    983.4,
+    28.5
+   ],
+   "first_time_s": 0.0,
+   "first_range_m": 352.5,
+   "n_hits": 8,
+   "note": "roundabout, ~13 px, likely vehicle"
+  },
+  {
+   "first_file": "eval_11573674_000288.jpg",
+   "first_box": [
+    131.3,
+    32.5,
+    149.8,
+    42.8
+   ],
+   "first_time_s": 4.8,
+   "first_range_m": 268.6,
+   "n_hits": 7,
+   "note": "far road car"
+  },
+  {
+   "first_file": "eval_11573674_000384.jpg",
+   "first_box": [
+    980.1,
+    16.4,
+    990.5,
+    24.9
+   ],
+   "first_time_s": 6.4,
+   "first_range_m": 477.8,
+   "n_hits": 9,
+   "note": "roundabout, 8 px, >400 m"
+  },
+  {
+   "first_file": "eval_11573674_000450.jpg",
+   "first_box": [
+    1003.3,
+    27.1,
+    1015.6,
+    35.2
+   ],
+   "first_time_s": 7.5,
+   "first_range_m": 404.0,
+   "n_hits": 5,
+   "note": "roundabout car"
+  },
+  {
+   "first_file": "eval_11573674_000594.jpg",
+   "first_box": [
+    1019.5,
+    31.4,
+    1035.9,
+    43.8
+   ],
+   "first_time_s": 9.9,
+   "first_range_m": 303.0,
+   "n_hits": 5,
+   "note": "roundabout car"
+  },
+  {
+   "first_file": "eval_11573674_000816.jpg",
+   "first_box": [
+    943.7,
+    3.5,
+    952.5,
+    11.6
+   ],
+   "first_time_s": 13.6,
+   "first_range_m": 564.7,
+   "n_hits": 5,
+   "note": "roundabout, 8 px, >400 m"
+  },
+  {
+   "first_file": "eval_11573674_000876.jpg",
+   "first_box": [
+    60.7,
+    35.9,
+    80.4,
+    45.2
+   ],
+   "first_time_s": 14.6,
+   "first_range_m": 252.3,
+   "n_hits": 6,
+   "note": "far road car"
+  },
+  {
+   "first_file": "eval_11573674_001038.jpg",
+   "first_box": [
+    312.5,
+    35.5,
+    332.3,
+    45.1
+   ],
+   "first_time_s": 17.3,
+   "first_range_m": 251.0,
+   "n_hits": 7,
+   "note": "far road car"
+  },
+  {
+   "first_file": "eval_11573674_001200.jpg",
+   "first_box": [
+    1067.9,
+    42.0,
+    1079.7,
+    53.3
+   ],
+   "first_time_s": 20.0,
+   "first_range_m": 421.2,
+   "n_hits": 5,
+   "note": "far road car, right edge"
+  },
+  {
+   "first_file": "eval_11573674_001326.jpg",
+   "first_box": [
+    1022.1,
+    26.3,
+    1035.7,
+    38.1
+   ],
+   "first_time_s": 22.1,
+   "first_range_m": 365.4,
+   "n_hits": 5,
+   "note": "roundabout car"
+  }
+ ],
+ "missing_no_box": [],
+ "expect_late_start": {
+  "16": {
+   "first_file": "eval_11573674_000204.jpg",
+   "first_box": [
+    1028.0,
+    39.7,
+    1040.9,
+    49.7
+   ],
+   "first_time_s": 3.4,
+   "first_range_m": 385.2,
+   "evidence": "vehicle visible at the extrapolated position in look-back frames"
+  },
+  "35": {
+   "first_file": "eval_11573674_000618.jpg",
+   "first_box": [
+    918.7,
+    7.0,
+    989.5,
+    35.8
+   ],
+   "first_time_s": 10.3,
+   "first_range_m": 70.2,
+   "evidence": "vehicle visible at the extrapolated position in look-back frames"
+  },
+  "42": {
+   "first_file": "eval_11573674_000720.jpg",
+   "first_box": [
+    767.5,
+    39.3,
+    787.8,
+    50.4
+   ],
+   "first_time_s": 12.0,
+   "first_range_m": 244.8,
+   "evidence": "vehicle visible at the extrapolated position in look-back frames"
+  },
+  "52": {
+   "first_file": "eval_11573674_000972.jpg",
+   "first_box": [
+    952.5,
+    24.0,
+    963.8,
+    32.6
+   ],
+   "first_time_s": 16.2,
+   "first_range_m": 439.8,
+   "evidence": "vehicle visible at the extrapolated position in look-back frames"
+  },
+  "56": {
+   "first_file": "eval_11573674_001092.jpg",
+   "first_box": [
+    391.9,
+    36.1,
+    411.5,
+    45.3
+   ],
+   "first_time_s": 18.2,
+   "first_range_m": 253.6,
+   "evidence": "vehicle visible at the extrapolated position in look-back frames"
+  },
+  "63": {
+   "first_file": "eval_11573674_001224.jpg",
+   "first_box": [
+    572.5,
+    37.9,
+    593.0,
+    48.1
+   ],
+   "first_time_s": 20.4,
+   "first_range_m": 242.4,
+   "evidence": "vehicle visible at the extrapolated position in look-back frames"
+  },
+  "64": {
+   "first_file": "eval_11573674_001230.jpg",
+   "first_box": [
+    1058.2,
+    36.8,
+    1076.1,
+    48.4
+   ],
+   "first_time_s": 20.5,
+   "first_range_m": 277.6,
+   "evidence": "vehicle visible at the extrapolated position in look-back frames"
+  }
+ },
+ "decisions": {
+  "motorcycles": "not vehicles (no GT)",
+  "towed trailers": "part of the towing vehicle",
+  ">400 m": "in GT, marked ignore"
+ }
+}

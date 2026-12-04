@@ -63,16 +63,32 @@ at first were all seam slivers.
 `python scripts/2_autolabel.py --split data/train --fuse-only` + `scripts/5_build_dataset.py` before retraining;
 `docs/train_calibration_report.json` was also computed with the old fusion.
 
-### Eval vehicle tracks
+### Eval vehicle tracks (ground truth)
 `scripts/7_build_tracks.py` links the eval auto-labels (score >= 0.3) into one track per vehicle, the
 ground truth for time-to-first-detection: Hungarian on IoU of a constant-velocity prediction, center-distance
 fallback for small fast boxes, camera-motion compensation (ORB + affine), 0.5 s gaps bridged and interpolated,
-tracks under 5 hits and tracks nested inside another track dropped.
-- 32179597: 18 tracks; 12 vehicles, each a single ID; 6 auto-label false positives (benches, roadside
-  signs, an AC unit on a truck) to remove in review
-- 11573674: 68 tracks, first seen 55 at 0-200 m, 12 at 200-400 m, 1 beyond
-No fragmented tracks left on either clip after the seam cleanup. A shape-change gate on matches was tried and
-removed: it split vehicles entering at the image edge and lost their first sighting.
+tracks under 5 hits and tracks nested inside another track dropped. A shape-change gate on matches was tried
+and removed: it split vehicles entering at the image edge and lost their first sighting.
+
+Human review, `review/eval_tracks/<clip>.json` (tracked in git, so the GT is reproducible from the repo;
+decisions reference tracks by an anchor box because track ids change on rebuild):
+- drop non-vehicles: 32179597 2 benches, 3 roadside signs, an AC unit on a stand
+- add far vehicles the labelers scored under 0.3 (11573674, 10 confirmed, recovered by a second tracking pass)
+- merge: a towed trailer is part of the towing vehicle (one box around both); fragments of one vehicle
+  (occluded by a truck, briefly out of frame, split by the low-score pass) are joined, each with its evidence
+- first-visible frame: tracks starting mid-image are followed back by template matching (match >= 0.8,
+  box >= 10 px), and where that fails a human picks the frame (`start_at`, boxes extrapolated back)
+- class decisions: motorcycles are not vehicles; vehicles first seen beyond 400 m are in the GT, marked ignore
+
+Box sources in the track files: `det` (auto-label), `interp` (gap), `back` (template matching), `manual`.
+
+| clip | tracks | first seen 0-200 m | 200-400 m | > 400 m (ignore) |
+|---|---|---|---|---|
+| 32179597 | 12 | 12 | 0 | 0 |
+| 11573674 | 70 | 53 | 12 | 5 |
+
+The auto-labels are reliable for near vehicles and weak for far ones: on 11573674 most far vehicles were picked
+up late or missed and needed review. Far-band numbers rest on the review more than on the labelers.
 
 ## Training
 

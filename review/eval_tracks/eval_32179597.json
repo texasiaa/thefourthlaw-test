@@ -1,0 +1,87 @@
+{
+ "clip": "eval_32179597",
+ "status": "draft: first pass by Claude, needs human confirmation",
+ "drop": {
+  "2": {
+   "first_file": "eval_32179597_000006.jpg",
+   "first_box": [
+    410.1,
+    2930.9,
+    592.6,
+    2998.7
+   ],
+   "first_time_s": 0.2,
+   "first_range_m": 54.5,
+   "reason": "bench"
+  },
+  "4": {
+   "first_file": "eval_32179597_000033.jpg",
+   "first_box": [
+    515.4,
+    2939.9,
+    688.9,
+    3012.5
+   ],
+   "first_time_s": 1.1,
+   "first_range_m": 57.3,
+   "reason": "bench"
+  },
+  "3": {
+   "first_file": "eval_32179597_000015.jpg",
+   "first_box": [
+    1349.7,
+    818.9,
+    1409.5,
+    842.7
+   ],
+   "first_time_s": 0.5,
+   "first_range_m": 166.2,
+   "reason": "AC unit on a stand"
+  },
+  "10": {
+   "first_file": "eval_32179597_000411.jpg",
+   "first_box": [
+    1719.7,
+    3341.2,
+    1867.9,
+    3388.8
+   ],
+   "first_time_s": 13.7,
+   "first_range_m": 67.1,
+   "reason": "roadside sign"
+  },
+  "13": {
+   "first_file": "eval_32179597_000612.jpg",
+   "first_box": [
+    1642.8,
+    3221.0,
+    1772.9,
+    3257.5
+   ],
+   "first_time_s": 20.4,
+   "first_range_m": 76.4,
+   "reason": "roadside sign"
+  },
+  "16": {
+   "first_file": "eval_32179597_000870.jpg",
+   "first_box": [
+    1656.3,
+    2117.3,
+    1782.2,
+    2194.2
+   ],
+   "first_time_s": 29.0,
+   "first_range_m": 78.9,
+   "reason": "roadside sign"
+  }
+ },
+ "merge": [],
+ "add_from_low_score": [],
+ "missing_no_box": [],
+ "decisions": {
+  "motorcycles": "not vehicles (no GT)",
+  "towed trailers": "part of the towing vehicle",
+  ">400 m": "in GT, marked ignore"
+ },
+ "expect_late_start": {}
+}
