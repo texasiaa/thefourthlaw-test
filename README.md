@@ -1,117 +1,171 @@
 # Aerial vehicle detection — test task
 
+A 459,766-parameter vehicle detector for drone video. Labels come from two pretrained models, checked by hand;
+the detector is trained from scratch and evaluated per range band on two held-out clips.
+
+| | 0–200 m | 200–400 m |
+|---|---|---|
+| Detection rate | 0.51 | 0.04 |
+| Precision | 0.41 | 0.09 |
+| False alarms / min | 1954 | 306 |
+| Time to first detection, median | 0.0 s | 1.9 s |
+
+mAP@0.5: **0.29**. Near vehicles are found as soon as they appear, with many false alarms; far vehicles are
+mostly missed. See [Results](#results).
+
 ## Data
-- 4 train clips (A–D), 1 eval clip (32179597, portrait 2160x3840, 30 s, 30 fps)
-- Frames: train at 3 fps, eval at 10 fps (finer timing for time-to-first-detection)
-- Full resolution kept at extraction; downscaling happens only at training time
 
+| Role | Clip | Scene | Resolution | Sampled | Frames |
+|---|---|---|---|---|---|
+| train | 8968356 | highway interchange | 1920×1080 | 3 fps | 58 |
+| train | 5382494 | rural highway | 3840×2160 | 3 fps | 94 |
+| train | 8457857 | highway | 3840×2160 | 3 fps | 51 |
+| train | 3405804 | urban intersection | 3840×2160 | 3 fps | 74 |
+| eval | 32179597 | city highway | 2160×3840 | 10 fps | 306 |
+| eval (added) | [11573674](https://www.pexels.com/video/drone-footage-of-vehicles-on-road-11573674/) | long road | 1080×1920 | 10 fps | 229 |
 
-- 204 train / 55 val frames, 5155 / 1636 boxes; val = last 20% of each clip in time, 1 s gap dropped
-- Range bands (train): 0-200 m 2790, 200-400 m 1821, >400 m 544 boxes
-- Labels: 8 reviewed calibration frames + auto-labels with score >= 0.3 elsewhere
-- Excluded: clip C frames 360-400 (camera pitched up to the horizon)
+- 8457857: frames 360–400 dropped, the camera tilts up to the horizon.
+- Eval is sampled at 10 fps so time to first detection is measured to 0.1 s.
+- **Rule 4:** 32179597 is shot low (median vehicle range 31 m) and has no vehicles at 200–400 m, so I added
+  11573674, which looks down a long road and supplies the far band.
 
-### Eval range coverage (rule 4)
-Auto-labels per eval clip (before review):
-- 32179597: 1071 boxes at 0-200 m, 8 at 200-400 m (low altitude, median range 31 m)
-- 11573674 (added, https://www.pexels.com/video/drone-footage-of-vehicles-on-road-11573674/,
-  1080x1920, 23 s): 1552 at 0-200 m, 307 at 200-400 m
-Both clips are evaluated together; the 200-400 m band comes almost entirely from 11573674.
+**Range from box size:** `range = f · L / box length`, with `f = (W/2) / tan(HFOV/2)`.
+
+| Assumption | Value | Why / effect |
+|---|---|---|
+| Horizontal FOV | 82° along the long image side | typical DJI camera; the clips have no metadata |
+| Vehicle length L | 4.5 m | average car; trucks read too close |
+| Box length | longest box side, px | oblique views read too far |
+| Resulting scale (4K) | 200 m ≈ 50 px, 400 m ≈ 25 px | expected error ±20–30% |
+
+## Labels
+
+No box was drawn from scratch: labels come from two pretrained models, then a person checks them.
+
+**Vehicle** = car, van, truck or bus, moving or parked. A towed trailer is part of its vehicle.
+Not vehicles: motorcycles, bicycles, roadwork equipment.
+
+### 1. Auto-labeling
+- **Models:** Grounding DINO (main) + YOLO11x COCO (second opinion). On 20 train frames YOLO missed most
+  small vehicles, so DINO leads.
+- **Tiles:** both run on 1024 px tiles at full resolution, so 20 px vehicles stay visible.
+- **Merge and filter:** boxes from both models are merged; filters drop buildings, boxes around groups of
+  cars, and boxes on parts of one vehicle.
+
+### 2. Train labels: checked on a sample
+I reviewed 8 random train frames (2 per clip) fully in CVAT and compared them with the auto-labels.
+
+| Auto boxes | Unchanged | Fixed | Removed | Added | Vehicles after review |
+|---|---|---|---|---|---|
+| 335 | 197 | 24 | 114 | 15 | 236 |
+
+Auto-labels found 94% of vehicles, but only 66% of their boxes were right, and that depended on the score:
+
+| Boxes | Correct |
+|---|---|
+| both models agree, score ≥ 0.5 | 93% |
+| DINO only, score < 0.3 | 23% |
+
+**Decision:** the train set uses the 8 reviewed frames plus auto-labels with score ≥ 0.3
+(estimated 77% correct, 88% of vehicles found).
+
+### 3. Eval labels: checked per vehicle
+Eval labels have to be right, but checking ~3,000 boxes frame by frame was too slow, so I checked vehicles:
+1. **Track:** link the eval auto-labels into one track per vehicle across frames. This also gives each vehicle
+   an identity, which time to first detection needs.
+2. **Review:** check each of ~80 tracks on one image strip. An AI assistant made a first pass; I checked and
+   corrected it.
+3. **Save:** decisions live in `review/eval_tracks/`, so the ground truth rebuilds from the repo.
+
+| Review change | Count |
+|---|---|
+| Non-vehicle tracks dropped (benches, signs, an AC unit) | 6 |
+| Missed far vehicles added | 10 |
+| Split tracks of one vehicle joined | 9 |
+| First-appearance frames set by hand | 4 |
+
+| Eval ground truth | Vehicles |
+|---|---|
+| first seen at 0–200 m | 68 |
+| first seen at 200–400 m | 8 |
+| beyond 400 m (ignored in scoring) | 4 |
+
+## Training
+
+- **Split:** 204 train / 55 val frames; val = last 20% of each train clip in time. Eval clips are never used.
+- **Tiles:** frames cut into 640 px tiles at full resolution, the same as at inference (~3,000 train tiles).
+- **Model** (`configs/yolo11-p2-tiny.yaml`), modified YOLO11: removed the largest-object stage (P5), added a
+  small-object head (P2), narrowed to width 0.15625 → **459,766 parameters**.
+- **Training:** from scratch (no pretrained weights fit this architecture), 1 h on an L4, 113 epochs;
+  checkpoint with the best val score. Val mAP@0.5 0.79, computed on auto-labels, so it only ranks checkpoints.
+
+## Eval setup
+
+- Inference on 640 px tiles plus one full-frame pass; score threshold 0.25 (default, not tuned on eval).
+- Matching rule, fixed before seeing any eval result:
+  - mAP@0.5: standard, IoU ≥ 0.5
+  - detection rate and precision: IoU ≥ 0.3, or for small boxes (under 32×32 px) the detection center inside
+    half the box diagonal. Far boxes are 10–20 px, where a 2 px offset already breaks IoU.
+  - vehicles beyond 400 m are ignored: detecting them is neither a hit nor a false alarm
+- False alarms / min = false positives per minute of video. The task's FP × 60 / N_frames assumes
+  1 frame per second; at our 10 fps it gives 195 and 31.
+- Time to first detection = first detected frame − first frame the vehicle is visible.
+
+## Results
+
+| | 0–200 m | 200–400 m |
+|---|---|---|
+| Detection rate (GT boxes hit) | 0.51 (1196 / 2359) | 0.04 (21 / 489) |
+| Precision | 0.41 (1191 / 2933) | 0.09 (26 / 299) |
+| False alarms / min | 1954 | 306 |
+| Vehicles detected at all | 67 / 68 | 5 / 8 |
+| Time to first detection, median (mean) | 0.0 s (0.3 s) | 1.9 s (3.6 s) |
+| Detected within 1 s | 61 / 68 | 2 / 8 |
+
+Another 1346 detections are so small that they would be beyond 400 m; none of them is a vehicle.
+
+**What the numbers say:**
+- **Near:** almost every vehicle is noticed within a second, but it is lost in about half of the frames, and
+  59% of detections are false.
+- **Far:** the detector is close to blind: 3 of 8 vehicles are never found. With 8 vehicles these numbers are
+  rough.
+- **Val was misleading:** mAP 0.79 on val vs 0.29 on eval. Val frames come from the same four scenes as train
+  and have the same label errors, so val showed how well the model fits those scenes, not new ones.
+
+**Likely causes** (still to confirm on frames):
+1. 32179597 is shot much lower than any train clip, so its vehicles are larger than anything the model saw.
+2. The auto-labels were weakest on far vehicles, so the model was partly taught that small vehicles are background.
+3. The train labels still contain half-car boxes from tile borders (a cleanup was added after training).
+
+Predictions on eval frames: `docs/eval_frames/`. Video: TBD.
+
+## What next
+
+- Use a whole held-out clip as val, so problems show up before eval.
+- Relabel train with the tile-border cleanup and review far vehicles, then retrain.
+- Reduce tiny false alarms (hard negatives or a minimum box size), chosen on val.
+- More far-range and low-altitude footage.
+- On-board cost: ~33 tiles per 4K frame; tile only the far part of the frame on a small board.
+
+**Not done on purpose:** labeling from scratch by hand; aerial datasets (rule 3); tuning anything on eval.
+
+**AI use:** Claude helped write code and review tools and made the first pass of the eval track review;
+labeling decisions and the final review are mine.
 
 ## How to run
+
+```bash
 pip install -r requirements.txt
 bash scripts/0_download_videos.sh
 python scripts/1_extract_frames.py --pattern "train_*.mp4" --fps 3 --out data/train/frames
 python scripts/1_extract_frames.py --pattern "eval_*.mp4" --fps 10 --out data/eval/frames
+python scripts/2_autolabel.py --split data/train      # GPU
 python scripts/2_autolabel.py --split data/eval
-python scripts/7_build_tracks.py --split data/eval
+python scripts/5_build_dataset.py
+python scripts/6_train.py                             # GPU, 1 h
+python scripts/7_build_tracks.py --split data/eval    # applies review/eval_tracks/
+python scripts/8_evaluate.py --weights runs/p2tiny_tiles640/weights/best.pt
+python scripts/9_render_video.py
+```
 
-## Labels
-
-### Auto-labeling summary
-Grounding DINO + YOLO11x, tiled, fused (`scripts/2_autolabel.py`). Boxes before the score >= 0.3 cut;
-"removed" = dropped by the contained / group-box filter (no boxes hit the too-large filter at `max_box_frac` 0.35).
-Labeling speed on GPU: 2.5-5.6 s/frame.
-
-| clip | frames | boxes | both / gdino only / yolo only | removed |
-|---|---|---|---|---|
-| train_A_8968356 | 58 | 2294 | 712 / 1582 / 0 | 73 |
-| train_B_5382494 | 94 | 1642 | 867 / 756 / 19 | 130 |
-| train_C_8457857 | 51 | 1546 | 1317 / 220 / 9 | 542 |
-| train_D_3405804 | 74 | 3774 | 1787 / 1948 / 39 | 535 |
-| eval_32179597 | 306 | 1218 | 311 / 907 / 0 | 524 |
-| eval_11573674 | 229 | 2138 | 1767 / 367 / 4 | 375 |
-
-Reproduce from the cached predictions (no GPU): `python scripts/2_autolabel.py --split data/train --fuse-only`
-(likewise for `data/eval`).
-
-### Tile-seam cleanup (added after the train labels were built)
-Tiled inference (1024 px tiles, 20% overlap) leaves pieces of vehicles cut by tile borders: half-cars,
-vertical slivers along tile columns, wheel strips under semis. A strip inside a semi's box also made the
-containment filter drop the semi as a "group box". Fix in `src/fusion.py`, run per labeler before fusion:
-- a box counts as cut only when an edge lies on a tile border on the side the tile could not see
-- a cut box with a full box for the same vehicle (covers >= 70% of it, crosses the seam) is dropped
-- two halves cut on the facing borders of neighbouring tiles and aligned along the seam are merged
-- anything else is kept, so no vehicle loses its only box; no aspect-ratio filter (trucks are 3-4:1)
-- group box = contains 2+ *separate* boxes; overlapping parts of one vehicle no longer count
-
-Effect on eval (score >= 0.3): 32179597 1079 -> 933 boxes, 11573674 1885 -> 1851; every old box still has
-a counterpart except a strip under a van and an 18 px sliver at the image edge. The "lane markings" suspected
-at first were all seam slivers.
-
-**Train labels were built before this step** (old fusion). Rebuild them with
-`python scripts/2_autolabel.py --split data/train --fuse-only` + `scripts/5_build_dataset.py` before retraining;
-`docs/train_calibration_report.json` was also computed with the old fusion.
-
-### Eval vehicle tracks (ground truth)
-`scripts/7_build_tracks.py` links the eval auto-labels (score >= 0.3) into one track per vehicle, the
-ground truth for time-to-first-detection: Hungarian on IoU of a constant-velocity prediction, center-distance
-fallback for small fast boxes, camera-motion compensation (ORB + affine), 0.5 s gaps bridged and interpolated,
-tracks under 5 hits and tracks nested inside another track dropped. A shape-change gate on matches was tried
-and removed: it split vehicles entering at the image edge and lost their first sighting.
-
-Human review, `review/eval_tracks/<clip>.json` (tracked in git, so the GT is reproducible from the repo;
-decisions reference tracks by an anchor box because track ids change on rebuild):
-- drop non-vehicles: 32179597 2 benches, 3 roadside signs, an AC unit on a stand
-- add far vehicles the labelers scored under 0.3 (11573674, 10 confirmed, recovered by a second tracking pass)
-- merge: a towed trailer is part of the towing vehicle (one box around both); fragments of one vehicle
-  (occluded by a truck, briefly out of frame, split by the low-score pass) are joined, each with its evidence
-- first-visible frame = the first frame where any part of the vehicle is visible (if it is unclear whether it
-  is a vehicle, the next frame where it clearly is). Tracks starting mid-image are followed back by template
-  matching (match >= 0.8, box >= 10 px); where that fails a human picks the frame (`start_at`, boxes
-  extrapolated back along the track's motion, or placed by hand every 0.5 s and interpolated when the vehicle
-  turns, as for one truck on 11573674)
-- range of a box cut by the image border (entering / leaving) = range of the nearest whole box of the same
-  track; without this, slivers at the edge read as far vehicles (3 near cars were in 200-400 m, one far car
-  was beyond 400 m)
-- class decisions: motorcycles are not vehicles; vehicles first seen beyond 400 m are in the GT, marked ignore
-
-Box sources in the track files: `det` (auto-label), `interp` (gap), `back` (template matching), `manual`.
-
-| clip | tracks | first seen 0-200 m | 200-400 m | > 400 m (ignore) |
-|---|---|---|---|---|
-| 32179597 | 12 | 12 | 0 | 0 |
-| 11573674 | 68 | 56 | 8 | 4 |
-
-The auto-labels are reliable for near vehicles and weak for far ones: on 11573674 most far vehicles were picked
-up late or missed and needed review. Far-band numbers rest on the review more than on the labelers.
-
-## Training
-
-## Eval setup
-
-### Matching rule (fixed before any eval result, rule 1)
-- **mAP@0.5**: standard, a detection matches a GT box at IoU >= 0.5.
-- **Detection rate and precision per range band**: a detection matches a GT box if IoU >= 0.3, or, for small
-  GT boxes, if its center lies within half the GT box diagonal of the GT center. Small = COCO small object,
-  area < 32^2 px in full-resolution frame pixels (Lin et al., *Microsoft COCO: Common Objects in Context*, 2014). Reason: most far GT boxes
-  are 10-20 px, where a 2-3 px offset already drops IoU under 0.5.
-- One-to-one matching per frame, detections in descending score order (greedy, as in COCO).
-- **Ignore** tracks (first seen beyond 400 m): a detection matching one is neither a hit nor a false positive,
-  and the track is not counted as missed.
-- The range band of a GT box is its own range at that frame; time-to-first-detection uses the band at the
-  track's first-visible frame.
-
-## Results
-
-## What next
+Steps 3–4 build the CVAT review package and count corrections. Side experiments: `experiments/`.
