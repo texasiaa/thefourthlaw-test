@@ -3,6 +3,15 @@
 A 459,766-parameter vehicle detector for drone video. Labels come from two pretrained models, checked by hand;
 the detector is trained from scratch and evaluated per range band on two held-out clips.
 
+**Submission contents:**
+- Code: `scripts/0_…` to `9_…` (pipeline, run in order) and `src/` (shared modules)
+- Weights: `weights/best.pt` (459,766 parameters, 1.4 MB)
+- Eval frames with predictions vs ground truth: `docs/eval_frames/`
+- Video of the detector on both eval clips: `docs/eval_detections.mp4`
+  (green = hit, red = false alarm, yellow = missed vehicle, gray = ignored, beyond 400 m)
+- Eval metrics: `docs/eval_metrics.json`; train-label review report: `docs/train_calibration_report.json`
+- Eval ground-truth review decisions: `review/eval_tracks/`
+
 | | 0–200 m | 200–400 m |
 |---|---|---|
 | Detection rate | 0.51 | 0.04 |
