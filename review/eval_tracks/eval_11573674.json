@@ -200,6 +200,62 @@
      "first_time_s": 12.0
     }
    }
+  },
+  {
+   "keep": 4,
+   "absorb": 15,
+   "mode": "join",
+   "reason": "same roundabout car: #4 ends at 2.5 s within 1 px of #15, both on the car at 2.3-2.5 s",
+   "anchors": {
+    "4": {
+     "first_file": "eval_11573674_000000.jpg",
+     "first_box": [
+      956.9,
+      56.9,
+      978.7,
+      67.4
+     ],
+     "first_time_s": 0.0
+    },
+    "15": {
+     "first_file": "eval_11573674_000204.jpg",
+     "first_box": [
+      1028.0,
+      39.7,
+      1040.9,
+      49.7
+     ],
+     "first_time_s": 3.4
+    }
+   }
+  },
+  {
+   "keep": 0,
+   "absorb": 34,
+   "mode": "join",
+   "reason": "same white van on the roundabout: #0 ends at 7.4 s, van keeps driving without a box 7.6-8.2 s, #34 picks it up at 8.4 s",
+   "anchors": {
+    "0": {
+     "first_file": "eval_11573674_000000.jpg",
+     "first_box": [
+      699.3,
+      38.7,
+      723.2,
+      49.5
+     ],
+     "first_time_s": 0.0
+    },
+    "34": {
+     "first_file": "eval_11573674_000594.jpg",
+     "first_box": [
+      1019.5,
+      31.4,
+      1035.9,
+      43.8
+     ],
+     "first_time_s": 9.9
+    }
+   }
   }
  ],
  "add_from_low_score": [
@@ -425,5 +481,178 @@
   "motorcycles": "not vehicles (no GT)",
   "towed trailers": "part of the towing vehicle",
   ">400 m": "in GT, marked ignore"
- }
+ },
+ "start_at": [
+  {
+   "track": 20,
+   "anchor": {
+    "first_file": "eval_11573674_000288.jpg",
+    "first_box": [
+     131.3,
+     32.5,
+     149.8,
+     42.8
+    ],
+    "first_time_s": 4.8
+   },
+   "time_s": 3.5,
+   "reason": "enters at the left image edge; nose first visible at 3.5 s (picked by human)"
+  },
+  {
+   "track": 53,
+   "anchor": {
+    "first_file": "eval_11573674_000876.jpg",
+    "first_box": [
+     60.7,
+     35.9,
+     80.4,
+     45.2
+    ],
+    "first_time_s": 14.6
+   },
+   "time_s": 13.9,
+   "reason": "enters at the left image edge; nose first visible at 13.9 s (picked by human)"
+  },
+  {
+   "track": 54,
+   "anchor": {
+    "first_file": "eval_11573674_000942.jpg",
+    "first_box": [
+     86.1,
+     922.6,
+     167.4,
+     955.2
+    ],
+    "first_time_s": 15.7
+   },
+   "time_s": 15.5,
+   "reason": "car beyond a white truck enters at the left edge, roof visible above the cab at 15.5 s (picked by human)"
+  },
+  {
+   "track": 37,
+   "anchor": {
+    "first_file": "eval_11573674_000618.jpg",
+    "first_box": [
+     918.7,
+     7.0,
+     989.5,
+     35.8
+    ],
+    "first_time_s": 10.3
+   },
+   "time_s": 4.4,
+   "reason": "truck enters at the top edge, clearly visible from 4.4 s (picked by human); boxes 4.4-9.9 s placed by hand every 0.5 s (truck comes down from the top edge), interpolated between",
+   "keyframes": [
+    {
+     "time_s": 4.4,
+     "box": [
+      919,
+      0,
+      931,
+      4
+     ]
+    },
+    {
+     "time_s": 4.9,
+     "box": [
+      920,
+      0,
+      935,
+      7
+     ]
+    },
+    {
+     "time_s": 5.4,
+     "box": [
+      923,
+      0,
+      942,
+      10
+     ]
+    },
+    {
+     "time_s": 5.9,
+     "box": [
+      928,
+      0,
+      948,
+      13
+     ]
+    },
+    {
+     "time_s": 6.4,
+     "box": [
+      934,
+      0,
+      953,
+      18
+     ]
+    },
+    {
+     "time_s": 6.9,
+     "box": [
+      938,
+      0,
+      957,
+      20
+     ]
+    },
+    {
+     "time_s": 7.4,
+     "box": [
+      942,
+      0,
+      958,
+      23
+     ]
+    },
+    {
+     "time_s": 7.9,
+     "box": [
+      943,
+      0,
+      960,
+      27
+     ]
+    },
+    {
+     "time_s": 8.4,
+     "box": [
+      942,
+      1,
+      961,
+      30
+     ]
+    },
+    {
+     "time_s": 8.9,
+     "box": [
+      938,
+      3,
+      962,
+      32
+     ]
+    },
+    {
+     "time_s": 9.4,
+     "box": [
+      932,
+      5,
+      960,
+      33
+     ]
+    },
+    {
+     "time_s": 9.9,
+     "box": [
+      925,
+      3,
+      955,
+      37
+     ]
+    }
+   ]
+  }
+ ],
+ "criterion_first_visible": "first frame where any part of the vehicle is visible (if unclear whether it is a vehicle, the next frame where it clearly is)"
 }

@@ -76,8 +76,14 @@ decisions reference tracks by an anchor box because track ids change on rebuild)
 - add far vehicles the labelers scored under 0.3 (11573674, 10 confirmed, recovered by a second tracking pass)
 - merge: a towed trailer is part of the towing vehicle (one box around both); fragments of one vehicle
   (occluded by a truck, briefly out of frame, split by the low-score pass) are joined, each with its evidence
-- first-visible frame: tracks starting mid-image are followed back by template matching (match >= 0.8,
-  box >= 10 px), and where that fails a human picks the frame (`start_at`, boxes extrapolated back)
+- first-visible frame = the first frame where any part of the vehicle is visible (if it is unclear whether it
+  is a vehicle, the next frame where it clearly is). Tracks starting mid-image are followed back by template
+  matching (match >= 0.8, box >= 10 px); where that fails a human picks the frame (`start_at`, boxes
+  extrapolated back along the track's motion, or placed by hand every 0.5 s and interpolated when the vehicle
+  turns, as for one truck on 11573674)
+- range of a box cut by the image border (entering / leaving) = range of the nearest whole box of the same
+  track; without this, slivers at the edge read as far vehicles (3 near cars were in 200-400 m, one far car
+  was beyond 400 m)
 - class decisions: motorcycles are not vehicles; vehicles first seen beyond 400 m are in the GT, marked ignore
 
 Box sources in the track files: `det` (auto-label), `interp` (gap), `back` (template matching), `manual`.
@@ -85,7 +91,7 @@ Box sources in the track files: `det` (auto-label), `interp` (gap), `back` (temp
 | clip | tracks | first seen 0-200 m | 200-400 m | > 400 m (ignore) |
 |---|---|---|---|---|
 | 32179597 | 12 | 12 | 0 | 0 |
-| 11573674 | 70 | 53 | 12 | 5 |
+| 11573674 | 68 | 56 | 8 | 4 |
 
 The auto-labels are reliable for near vehicles and weak for far ones: on 11573674 most far vehicles were picked
 up late or missed and needed review. Far-band numbers rest on the review more than on the labelers.

@@ -4,7 +4,9 @@ Input: fused auto-labels from <split>/predictions/<clip>.json, score >= 0.3 (sam
 Output: <split>/tracks/<clip>.json
   {"clip", "fps", "config", "tracks": [{"id", "first_time_s", "last_time_s", "first_range_m", "first_band",
     "min_range_m", "n_hits", "n_back", "ignore", "ignore_reason", "review",
-    "boxes": [{"file", "time_s", "box": xyxy, "score", "src": "det" | "back" | "manual" | "interp"}]}]}
+    "boxes": [{"file", "time_s", "box": xyxy, "score", "range_m", "src": "det" | "back" | "manual" | "interp"}]}]}
+range_m comes from box size (src.distance); a box cut by the image border takes the range of the nearest box
+of the same track that lies fully inside the image.
 
 Steps per clip:
   1. track the fused boxes over the score cut (tracker below); gaps are filled by linear interpolation
@@ -405,7 +407,15 @@ def track_record(tid, trk, frames, w, h, notes):
     entries = [{"file": frames[q]["file"], "time_s": frames[q]["time_s"],
                 "box": [round(float(v), 1) for v in filled[q]["box"]],
                 **{k: v for k, v in filled[q].items() if k != "box"}} for q in sorted(filled)]
+    # range from box size is only valid for a whole vehicle: a box cut by the image border (entering /
+    # leaving) takes the range of the nearest box of the same track that lies fully inside the image
     ranges = box_range_m([e["box"] for e in entries], w, h)
+    whole = np.array([not touches_border(e["box"], w, h, 2.0) for e in entries])
+    if whole.any():
+        idx = np.flatnonzero(whole)
+        ranges = ranges[idx[np.abs(np.arange(len(entries))[:, None] - idx[None]).argmin(1)]]
+    for e, r in zip(entries, ranges):
+        e["range_m"] = round(float(r), 1)
     first_band = band_of(float(ranges[0]))
     ignore = first_band.startswith(">")
     return {"id": tid, "first_time_s": entries[0]["time_s"], "last_time_s": entries[-1]["time_s"],
@@ -476,8 +486,17 @@ def main():
         tracks, notes = merge_duplicates(tracks, notes)
         for st in review.get("start_at", []):  # human-picked first-visible frames, after extension and merges
             i = find(tracks, frames, st["anchor"])
-            pos = min(range(len(frames)), key=lambda k: abs(frames[k]["time_s"] - st["time_s"]))
-            set_start(tracks[i], pos, w, h)
+            nearest = lambda t_: min(range(len(frames)), key=lambda k: abs(frames[k]["time_s"] - t_))  # noqa: E731
+            set_start(tracks[i], nearest(st["time_s"]), w, h)
+            if st.get("keyframes"):  # boxes placed by hand; frames between keyframes are interpolated
+                kf = {nearest(k["time_s"]): np.asarray(k["box"], np.float32) for k in st["keyframes"]}
+                first = min(p for p, e in tracks[i].items() if e["src"] != "manual")
+                kf[first] = np.asarray(tracks[i][first]["box"], np.float32)
+                ks = sorted(kf)
+                for a_, b_ in zip(ks, ks[1:]):
+                    for q in range(a_, b_):
+                        t_ = (q - a_) / (b_ - a_)
+                        tracks[i][q] = {"box": (1 - t_) * kf[a_] + t_ * kf[b_], "score": None, "src": "manual"}
             notes[i].append(f"first visible set by review: {st['time_s']} s ({st['reason']})")
 
         order = sorted(range(len(tracks)), key=lambda i: min(tracks[i]))
