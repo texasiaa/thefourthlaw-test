@@ -125,6 +125,11 @@ Eval labels have to be right, but checking ~3,000 boxes frame by frame was too s
 Another 1346 detections are so small that they would be beyond 400 m; none matches a vehicle (tiny false
 alarms and pieces of vehicles cut at tile borders).
 
+**Video and frames:** `docs/eval_detections.mp4` (both eval clips, 10 fps) and sample frames in
+`docs/eval_frames/`, made by `scripts/9_render_video.py` with the same matching and threshold as the metrics
+(`docs/eval_metrics.json`). Green = detection that hit a vehicle, red = false alarm, yellow = vehicle missed
+in that frame (its ground-truth box, not a detection), gray = ignored vehicle beyond 400 m.
+
 **What the numbers say:**
 - **Near:** almost every vehicle is noticed within a second, but it is lost in about half of the frames, and
   59% of detections are false.
@@ -170,6 +175,7 @@ python scripts/5_build_dataset.py
 python scripts/6_train.py                             # GPU, 1 h
 python scripts/7_build_tracks.py --split data/eval    # applies review/eval_tracks/
 python scripts/8_evaluate.py --weights runs/p2tiny_tiles640/weights/best.pt
+python scripts/9_render_video.py --weights runs/p2tiny_tiles640/weights/best.pt
 ```
 
 Steps 3–4 build the CVAT review package and count corrections. Side experiments: `experiments/`.
