@@ -19,27 +19,17 @@ from dataclasses import asdict
 from pathlib import Path
 
 import cv2
-import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.fusion import FuseConfig, fuse  # noqa: E402
 from src.tiling import tiled_predict  # noqa: E402
+from src.utils import clip_boxes, pred_arrays  # noqa: E402
 
 
 def to_yolo_lines(boxes, w, h):
-    lines = []
-    for x1, y1, x2, y2 in boxes:
-        x1, x2 = np.clip([x1, x2], 0, w)
-        y1, y2 = np.clip([y1, y2], 0, h)
-        bw, bh = x2 - x1, y2 - y1
-        if bw < 2 or bh < 2:
-            continue
-        lines.append(f"0 {(x1 + x2) / 2 / w:.6f} {(y1 + y2) / 2 / h:.6f} {bw / w:.6f} {bh / h:.6f}")
-    return lines
-
-
-def as_arrays(pred):
-    return np.array(pred["boxes"], np.float32).reshape(-1, 4), np.array(pred["scores"], np.float32)
+    """Boxes are clipped to the image; boxes under 2 px on a side are dropped (see src.utils.clip_boxes)."""
+    return [f"0 {(x1 + x2) / 2 / w:.6f} {(y1 + y2) / 2 / h:.6f} {(x2 - x1) / w:.6f} {(y2 - y1) / h:.6f}"
+            for x1, y1, x2, y2 in clip_boxes(boxes, w, h)]
 
 
 def main():
@@ -84,7 +74,7 @@ def main():
                 cache["frames"][name] = entry
 
             h, w = entry["shape"]
-            boxes, scores, sources, stats = fuse(as_arrays(entry["gdino"]), as_arrays(entry["yolo"]), (h, w), cfg)
+            boxes, scores, sources, stats = fuse(pred_arrays(entry["gdino"]), pred_arrays(entry["yolo"]), (h, w), cfg)
             entry["fused"] = {"boxes": boxes.round(1).tolist(), "scores": scores.round(4).tolist(),
                               "sources": sources, "stats": stats}
             lines = to_yolo_lines(boxes, w, h)

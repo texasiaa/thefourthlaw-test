@@ -14,11 +14,8 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.utils import pred_arrays  # noqa: E402
 from src.fusion import FuseConfig, fuse, size_mask  # noqa: E402
-
-
-def arr(pred):
-    return np.array(pred["boxes"], np.float32).reshape(-1, 4), np.array(pred["scores"], np.float32)
 
 
 def draw(img, boxes, color, t=3):
@@ -42,7 +39,7 @@ def main():
 
     for name in [names[i] for i in np.linspace(0, len(names) - 1, args.n).round().astype(int)]:
         e = cache["frames"][name]
-        gd, yo = arr(e["gdino"]), arr(e["yolo"])
+        gd, yo = pred_arrays(e["gdino"]), pred_arrays(e["yolo"])
         long_side = max(e["shape"])
         too_large = np.concatenate([gd[0][~size_mask(gd[0], long_side, cfg.max_box_frac)],
                                     yo[0][~size_mask(yo[0], long_side, cfg.max_box_frac)]])

@@ -14,11 +14,6 @@ from pathlib import Path
 import cv2
 
 
-# pip install opencv-python-headless
-# python scripts/1_extract_frames.py --pattern "train_*.mp4" --fps 3 --out data/train/frames
-# python scripts/1_extract_frames.py --pattern "eval_*.mp4" --fps 10 --out data/eval/frames
-
-
 def extract(video_path: Path, out_dir: Path, target_fps: float) -> dict:
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
@@ -64,7 +59,7 @@ def extract(video_path: Path, out_dir: Path, target_fps: float) -> dict:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--src", type=Path, default=Path("data/raw"))
-    parser.add_argument("--out", type=Path, default=Path("data/frames"))
+    parser.add_argument("--out", type=Path, default=Path("data/train/frames"))
     parser.add_argument("--fps", type=float, default=3.0, help="target sampling rate")
     parser.add_argument("--pattern", default="train_*.mp4")
     args = parser.parse_args()

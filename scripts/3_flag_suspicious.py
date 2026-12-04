@@ -31,12 +31,9 @@ from torchvision.ops import box_iou
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.fusion import FuseConfig, filtered_out, size_mask  # noqa: E402
+from src.utils import pred_arrays  # noqa: E402
 
 LABELS = ["vehicle", "maybe_missed", "filtered"]
-
-
-def arr(pred):
-    return np.array(pred["boxes"], np.float32).reshape(-1, 4), np.array(pred["scores"], np.float32)
 
 
 def yolo_line(cls, box, w, h):
@@ -48,7 +45,7 @@ def yolo_line(cls, box, w, h):
 
 def maybe_missed(entry, cfg):
     """Low-confidence YOLO boxes that did not make it into the fused labels."""
-    yb, ys = arr(entry["yolo"])
+    yb, ys = pred_arrays(entry["yolo"])
     fb = np.array(entry["fused"]["boxes"], np.float32).reshape(-1, 4)
     yb = yb[size_mask(yb, max(entry["shape"]), cfg.max_box_frac) & (ys < cfg.yolo_only_conf)]
     if len(yb) == 0 or len(fb) == 0:
@@ -94,7 +91,7 @@ def main():
             groups = {
                 "vehicle": np.array(e["fused"]["boxes"], np.float32).reshape(-1, 4),
                 "maybe_missed": maybe_missed(e, cfg),
-                "filtered": filtered_out(arr(e["gdino"]), arr(e["yolo"]), e["shape"], cfg),
+                "filtered": filtered_out(pred_arrays(e["gdino"]), pred_arrays(e["yolo"]), e["shape"], cfg),
             }
             lines = []
             for cls, label in enumerate(LABELS):

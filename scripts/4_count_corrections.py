@@ -23,6 +23,7 @@ from torchvision.ops import box_iou
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from src.fusion import FuseConfig, filtered_out  # noqa: E402
+from src.utils import pred_arrays  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("flag", ROOT / "scripts" / "3_flag_suspicious.py")
 flag = importlib.util.module_from_spec(_spec)
@@ -116,7 +117,7 @@ def main():
         # trace vehicles missing from the auto-labels back to the review hints
         missing = gt[[j for j in range(len(gt)) if j not in matched_gt]]
         mm = flag.maybe_missed(e, cfg)
-        flt = filtered_out(flag.arr(e["gdino"]), flag.arr(e["yolo"]), e["shape"], cfg)
+        flt = filtered_out(pred_arrays(e["gdino"]), pred_arrays(e["yolo"]), e["shape"], cfg)
         for key, cand in (("restored_maybe_missed", mm), ("restored_filtered", flt)):
             hit = greedy_match(missing, cand, cfg.match_iou)
             totals[key] += len(hit)

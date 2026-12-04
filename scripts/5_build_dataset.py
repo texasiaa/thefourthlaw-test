@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from src.distance import band_of, box_range_m  # noqa: E402
 from src.fusion import FuseConfig, fuse  # noqa: E402
+from src.utils import clip_boxes, pred_arrays  # noqa: E402
 
 
 def load_script(name):
@@ -37,10 +38,6 @@ autolabel = load_script("2_autolabel.py")
 corrections = load_script("4_count_corrections.py")
 
 EXCLUDE_FROM = {"train_C_8457857": 360}  # first excluded frame index per clip
-
-
-def arr(pred):
-    return np.array(pred["boxes"], np.float32).reshape(-1, 4), np.array(pred["scores"], np.float32)
 
 
 def main():
@@ -91,8 +88,9 @@ def main():
                                  np.float32).reshape(-1, 4)
                 n_reviewed += 1
             else:
-                boxes, scores, _, _ = fuse(arr(e["gdino"]), arr(e["yolo"]), e["shape"], cfg)
-                boxes = boxes[scores >= args.min_score]
+                boxes, scores, _, _ = fuse(pred_arrays(e["gdino"]), pred_arrays(e["yolo"]), e["shape"], cfg)
+                # clip here so range bands count exactly the boxes written to the label file
+                boxes = clip_boxes(boxes[scores >= args.min_score], w, h)
                 lines = autolabel.to_yolo_lines(boxes, w, h)
 
             (args.out / "images" / split / fr["file"]).symlink_to((args.split / "frames" / clip / fr["file"]).resolve())
