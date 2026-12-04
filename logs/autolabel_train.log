@@ -1,19 +1,0 @@
-nohup: ignoring input
-Loading weights:   0%|          | 0/1182 [00:00<?, ?it/s]Loading weights:  32%|███▏      | 381/1182 [00:00<00:00, 3808.14it/s]Loading weights:  65%|██████▍   | 765/1182 [00:00<00:00, 3824.19it/s]Loading weights:  97%|█████████▋| 1148/1182 [00:00<00:00, 3561.89it/s]Loading weights: 100%|██████████| 1182/1182 [00:00<00:00, 3620.61it/s]
-/home/zeus/miniconda3/envs/cloudspace/lib/python3.14/site-packages/transformers/models/grounding_dino/processing_grounding_dino.py:95: FutureWarning: The key `labels` is will return integer ids in `GroundingDinoProcessor.post_process_grounded_object_detection` output since v4.51.0. Use `text_labels` instead to retrieve string object names.
-  warnings.warn(self.message, FutureWarning)
-  train_A_8968356: 20/58 frames, 2.5 s/frame
-  train_A_8968356: 40/58 frames, 2.5 s/frame
-train_A_8968356: 58 frames, 2294 boxes {'both': 712, 'gdino': 1582}, filtered {'too_large': 0, 'yolo_only_low_conf': 23, 'contained_or_group': 73}
-  train_B_5382494: 20/94 frames, 5.5 s/frame
-  train_B_5382494: 40/94 frames, 5.5 s/frame
-  train_B_5382494: 60/94 frames, 5.5 s/frame
-  train_B_5382494: 80/94 frames, 5.5 s/frame
-train_B_5382494: 94 frames, 1640 boxes {'both': 866, 'gdino': 755, 'yolo': 19}, filtered {'too_large': 4, 'yolo_only_low_conf': 296, 'contained_or_group': 129}
-  train_C_8457857: 20/51 frames, 5.6 s/frame
-  train_C_8457857: 40/51 frames, 5.6 s/frame
-train_C_8457857: 51 frames, 1542 boxes {'both': 1308, 'gdino': 225, 'yolo': 9}, filtered {'too_large': 96, 'yolo_only_low_conf': 156, 'contained_or_group': 502}
-  train_D_3405804: 20/74 frames, 5.6 s/frame
-  train_D_3405804: 40/74 frames, 5.6 s/frame
-  train_D_3405804: 60/74 frames, 5.6 s/frame
-train_D_3405804: 74 frames, 3767 boxes {'both': 1790, 'gdino': 1939, 'yolo': 38}, filtered {'too_large': 28, 'yolo_only_low_conf': 623, 'contained_or_group': 531}

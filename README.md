@@ -26,6 +26,23 @@ python scripts/1_extract_frames.py --pattern "eval_*.mp4" --fps 10 --out data/ev
 
 ## Labels
 
+### Auto-labeling summary
+Grounding DINO + YOLO11x, tiled, fused (`scripts/2_autolabel.py`). Boxes before the score >= 0.3 cut;
+"removed" = dropped by the contained / group-box filter (no boxes hit the too-large filter at `max_box_frac` 0.35).
+Labeling speed on GPU: 2.5-5.6 s/frame.
+
+| clip | frames | boxes | both / gdino only / yolo only | removed |
+|---|---|---|---|---|
+| train_A_8968356 | 58 | 2294 | 712 / 1582 / 0 | 73 |
+| train_B_5382494 | 94 | 1642 | 867 / 756 / 19 | 130 |
+| train_C_8457857 | 51 | 1546 | 1317 / 220 / 9 | 542 |
+| train_D_3405804 | 74 | 3774 | 1787 / 1948 / 39 | 535 |
+| eval_32179597 | 306 | 1218 | 311 / 907 / 0 | 524 |
+| eval_11573674 | 229 | 2138 | 1767 / 367 / 4 | 375 |
+
+Reproduce from the cached predictions (no GPU): `python scripts/2_autolabel.py --split data/train --fuse-only`
+(likewise for `data/eval`).
+
 ## Training
 
 ## Eval setup
